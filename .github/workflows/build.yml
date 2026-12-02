@@ -1,0 +1,67 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: DokanCamera
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: জিপ এক্সট্র্যাক্ট
+        working-directory: .
+        run: unzip -q -o DokanCamera.zip
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: google-services.json লেখা
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret সেট করা নেই (Firebase কনসোল থেকে google-services.json এর পুরো লেখা)"
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+
+      - name: কীস্টোর (থাকলে)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > app/release.jks
+            echo "SIGNED=1" >> $GITHUB_ENV
+          fi
+
+      - name: APK বিল্ড
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          METERED_APP: ${{ secrets.METERED_APP }}
+          METERED_API_KEY: ${{ secrets.METERED_API_KEY }}
+        run: |
+          if [ "$SIGNED" = "1" ]; then
+            gradle assembleRelease --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk DokanCamera.apk
+          else
+            gradle assembleDebug --stacktrace
+            cp app/build/outputs/apk/debug/app-debug.apk DokanCamera.apk
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DokanCamera-apk
+          path: DokanCamera/DokanCamera.apk
