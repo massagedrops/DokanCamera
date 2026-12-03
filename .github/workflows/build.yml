@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -65,3 +68,12 @@ jobs:
         with:
           name: DokanCamera-apk
           path: DokanCamera/DokanCamera.apk
+
+      - name: স্থায়ী ডাউনলোড লিংক (GitHub Release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: সর্বশেষ APK
+          body: প্রতিটা নতুন বিল্ডে এই লিংকের APK বদলে যায়। সবসময় এই একই লিংক ব্যবহার করুন।
+          make_latest: true
+          files: DokanCamera/DokanCamera.apk
